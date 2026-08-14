@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ultimate Custom Racing Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #1a1a1a; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
+        #game-container { position: relative; width: 100vw; max-width: 420px; height: 100vh; max-height: 750px; background: #2e7d32; overflow: hidden; border: 2px solid #fff; }
+        
+        canvas { width: 100%; height: 100%; display: block; }
+        
+        .score-board { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.8); color: #fff; padding: 8px 15px; border-radius: 20px; font-weight: bold; font-size: 16px; border: 1px solid #ffd700; z-index: 5; }
+        
+        /* Controls Container Layout */
+        .controls { position: absolute; bottom: 70px; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 0 15px; z-index: 10; }
+        
+        .ctrl-btn { width: 65px; height: 65px; background: rgba(30, 30, 30, 0.9); border: 3px solid #ffd700; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; font-size: 22px; box-shadow: 0 5px 12px rgba(0,0,0,0.5); user-select: none; touch-action: manipulation; }
+        .ctrl-btn:active { transform: scale(0.9); background: #ffd700; color: #000; }
+        
+        /* Brake Button */
+        .brake-btn { width: 75px; height: 50px; background: #d32f2f; border: 3px solid #fff; border-radius: 12px; color: #fff; font-size: 14px; font-weight: bold; display: flex; justify-content: center; align-items: center; box-shadow: 0 5px 12px rgba(0,0,0,0.5); user-select: none; touch-action: manipulation; }
+        .brake-btn:active { background: #9a0007; transform: scale(0.95); }
+
+        .steering-wheel { width: 40px; height: 40px; border: 4px solid #fff; border-radius: 50%; position: relative; }
+        .steering-wheel::before { content: ''; position: absolute; top: 15px; left: 0; width: 32px; height: 4px; background: #fff; }
+        
+        .menu-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; z-index: 20; padding: 15px; text-align: center; }
+        .menu-screen h1 { font-size: 26px; color: #ffd700; margin-bottom: 5px; }
+        .menu-screen p { font-size: 14px; margin: 5px 0; color: #ddd; }
+        
+        .mode-grid { display: flex; gap: 12px; margin: 10px 0; }
+        .mode-card { width: 85px; height: 75px; background: #222; border: 2px solid #555; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; }
+        .mode-card.selected { border-color: #ffd700; background: #333; transform: scale(1.05); }
+        .mode-card span { font-size: 22px; }
+        .mode-card label { font-size: 11px; margin-top: 4px; color: #bbb; }
+        
+        .color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 10px 0; }
+        .color-dot { width: 35px; height: 35px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; position: relative; display: flex; justify-content: center; align-items: center; }
+        .color-dot.selected { border-color: #ffd700; transform: scale(1.2); }
+        .color-dot.locked { opacity: 0.3; cursor: not-allowed; border-color: #555; }
+        .color-dot.locked::after { content: '🔒'; font-size: 14px; }
+        
+        .play-btn { background: #2e7d32; color: #fff; border: none; padding: 12px 35px; font-size: 18px; font-weight: bold; border-radius: 25px; margin-top: 15px; cursor: pointer; border: 2px solid #fff; }
+        .gift-btn { background: #ff9800; color: #fff; border: 3px solid #ffd700; padding: 15px 30px; font-size: 22px; font-weight: bold; border-radius: 30px; margin-top: 15px; cursor: pointer; animation: pulse 1s infinite alternate; }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        #prize-popup { background: #222; color: #fff; padding: 25px; border-radius: 20px; border: 4px solid #ffd700; text-align: center; width: 85%; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="score-board">🪙 Coins: <span id="coinCount">0</span>/100</div>
+    
+    <div class="controls" id="controlsContainer"></div>
+
+    <div class="menu-screen" id="startScreen">
+        <h1>🏎️ Turbo Racing</h1>
+        <p><b>1. कंट्रोल चुनें (Control Style):</b></p>
+        <div class="mode-grid">
+            <div class="mode-card selected" onclick="selectControl('handle', this)">
+                <span>☸️</span>
+                <label>हैंडल</label>
+            </div>
+            <div class="mode-card" onclick="selectControl('text', this)">
+                <span>🔤</span>
+                <label>Left/Right</label>
+            </div>
+            <div class="mode-card" onclick="selectControl('arrows', this)">
+                <span>⬅️➡️</span>
+                <label>तीर (Arrows)</label>
+            </div>
+        </div>
+
+        <p><b>2. कार का रंग चुनें (<span id="unlockedCount">3</span>/12 Unlocked):</b></p>
+        <div class="color-grid" id="colorGrid"></div>
+
+        <button class="play-btn" onclick="startGame()">▶️ PLAY GAME</button>
+    </div>
+
+    <div class="menu-screen" id="gameOverScreen" style="display: none;">
+        <h1 style="color: #ff3d00;">💥 BOOM! ACCIDENT 💥</h1>
+        <p style="font-size: 18px; margin: 15px 0;">आपकी कार टकरा गई!</p>
+        <button class="play-btn" onclick="restartGame()">फिर से कोशिश करें 🔄</button>
+    </div>
+
+    <div class="menu-screen" id="prizeScreen" style="display: none;">
+        <div id="prize-popup">
+            <h1>🎉 GREAT JOB! 🎉</h1>
+            <p style="font-size: 16px; margin: 10px 0;">आपने 100 कॉइन्स पूरे कर लिए!</p>
+            <div id="giftBoxContainer">
+                <div style="font-size: 60px; margin: 15px 0;">🎁</div>
+                <button class="gift-btn" onclick="openGift()">OPEN GIFT! 🎁</button>
+            </div>
+            <div id="unlockedReward" style="display: none;">
+                <h2 id="rewardTitle" style="color: #ffd700; margin: 10px 0;">NEW COLOR UNLOCKED!</h2>
+                <div id="rewardIcon" style="width: 60px; height: 60px; border-radius: 50%; border: 3px solid #fff; margin: 15px auto;"></div>
+                <button class="play-btn" onclick="restartGame()">गेम जारी रखें 🏎️</button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 420;
+canvas.height = 750;
+
+const allColors = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#fb8c00', '#8e24aa', '#d81b60', '#00acc1', '#7cb342', '#ff8f00', '#78909c', '#212121'];
+
+let unlockedCount = parseInt(localStorage.getItem('unlockedColors')) || 3;
+let totalCoins = parseInt(localStorage.getItem('savedCoins')) || 0;
+let selectedColor = allColors[0];
+let selectedControlType = 'handle';
+
+function renderColors() {
+    const colorGrid = document.getElementById('colorGrid');
+    colorGrid.innerHTML = '';
+    document.getElementById('unlockedCount').innerText = unlockedCount;
+
+    allColors.forEach((c, index) => {
+        let dot = document.createElement('div');
+        let isUnlocked = index < unlockedCount;
+        dot.className = 'color-dot' + (isUnlocked ? '' : ' locked') + (c === selectedColor && isUnlocked ? ' selected' : '');
+        dot.style.background = c;
+        
+        if (isUnlocked) {
+            dot.onclick = () => {
+                document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+                dot.classList.add('selected');
+                selectedColor = c;
+            };
+        }
+        colorGrid.appendChild(dot);
+    });
+}
+renderColors();
+
+function selectControl(type, element) {
+    document.querySelectorAll('.mode-card').forEach(card => card.classList.remove('selected'));
+    element.classList.add('selected');
+    selectedControlType = type;
+}
+
+function setupControls() {
+    const container = document.getElementById('controlsContainer');
+    container.innerHTML = '';
+
+    let leftHTML = '', rightHTML = '';
+
+    if (selectedControlType === 'handle') {
+        leftHTML = '<div class="steering-wheel" style="transform: rotate(-45deg);"></div>';
+        rightHTML = '<div class="steering-wheel" style="transform: rotate(45deg);"></div>';
+    } else if (selectedControlType === 'text') {
+        leftHTML = '<span style="font-size: 13px;">LEFT</span>';
+        rightHTML = '<span style="font-size: 13px;">RIGHT</span>';
+    } else if (selectedControlType === 'arrows') {
+        leftHTML = '⬅️';
+        rightHTML = '➡️';
+    }
+
+    container.innerHTML = `
+        <div class="ctrl-btn" id="lBtn">${leftHTML}</div>
+        <div class="brake-btn" id="bBtn">🛑 BRAKE</div>
+        <div class="ctrl-btn" id="rBtn">${rightHTML}</div>
+    `;
+
+    const lBtn = document.getElementById('lBtn');
+    const rBtn = document.getElementById('rBtn');
+    const bBtn = document.getElementById('bBtn');
+
+    lBtn.ontouchstart = lBtn.onmousedown = (e) => { e.preventDefault(); moveLeft = true; };
+    lBtn.ontouchend = lBtn.onmouseup = (e) => { e.preventDefault(); moveLeft = false; };
+    rBtn.ontouchstart = rBtn.onmousedown = (e) => { e.preventDefault(); moveRight = true; };
+    rBtn.ontouchend = rBtn.onmouseup = (e) => { e.preventDefault(); moveRight = false; };
+    
+    // Brake button events
+    bBtn.ontouchstart = bBtn.onmousedown = (e) => { e.preventDefault(); isBraking = true; };
+    bBtn.ontouchend = bBtn.onmouseup = (e) => { e.preventDefault(); isBraking = false; };
+}
+
+let car = { x: 185, y: 560, w: 50, h: 90, speed: 3.2 };
+let roadSpeed = 4;
+let coins = [];
+let enemyCars = [];
+let trees = [];
+let explosionParticles = [];
+let gameRunning = false;
+let moveLeft = false, moveRight = false, isBraking = false;
+
+for(let i = 0; i < 10; i++) {
+    trees.push({ x: 20, y: i * 80 });
+    trees.push({ x: 370, y: i * 80 });
+}
+
+function drawCar(x, y, color) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x - 4, y + 10, 8, 20);
+    ctx.fillRect(x + car.w - 4, y + 10, 8, 20);
+    ctx.fillRect(x - 4, y + 60, 8, 20);
+    ctx.fillRect(x + car.w - 4, y + 60, 8, 20);
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, car.w, car.h, 12);
+    ctx.fill();
+
+    ctx.fillStyle = '#111';
+    ctx.fillRect(x + 6, y + 25, car.w - 12, 35);
+    ctx.fillStyle = '#81d4fa';
+    ctx.fillRect(x + 8, y + 28, car.w - 16, 12);
+
+    ctx.fillStyle = '#fff59d';
+    ctx.fillRect(x + 6, y + 2, 10, 6);
+    ctx.fillRect(x + car.w - 16, y + 2, 10, 6);
+}
+
+function drawTree(x, y) {
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(x + 10, y + 20, 10, 15);
+    ctx.fillStyle = '#1b5e20';
+    ctx.beginPath();
+    ctx.arc(x + 15, y + 15, 18, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function createExplosion(x, y) {
+    for (let i = 0; i < 35; i++) {
+        explosionParticles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 12,
+            vy: (Math.random() - 0.5) * 12,
+            radius: Math.random() * 8 + 4,
+            color: Math.random() > 0.5 ? '#ff3d00' : '#ffea00',
+            life: 30
+        });
+    }
+}
+
+function drawExplosion() {
+    explosionParticles.forEach((p, index) => {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+
+        if (p.life <= 0) explosionParticles.splice(index, 1);
+    });
+}
+
+function spawnObjects() {
+    if(Math.random() < 0.035) {
+        coins.push({ x: 100 + Math.random() * 200, y: -30 });
+    }
+    if(Math.random() < 0.005) {
+        enemyCars.push({ x: 90 + Math.random() * 210, y: -100, speed: 2.5 + Math.random(), color: Math.random() > 0.5 ? '#d32f2f' : '#333' });
+    }
+}
+
+function update() {
+    if(!gameRunning) return;
+
+    // Brake Logic (Slows down road movement)
+    let currentRoadSpeed = isBraking ? 0.8 : roadSpeed;
+
+    if(moveLeft && car.x > 75) car.x -= car.speed;
+    if(moveRight && car.x < 345 - car.w) car.x += car.speed;
+
+    trees.forEach(tree => {
+        tree.y += currentRoadSpeed;
+        if(tree.y > canvas.height) tree.y = -40;
+    });
+
+    spawnObjects();
+
+    coins.forEach((coin, index) => {
+        coin.y += currentRoadSpeed + 1;
+        if(coin.x > car.x - 15 && coin.x < car.x + car.w + 15 && coin.y > car.y - 15 && coin.y < car.y + car.h + 15) {
+            coins.splice(index, 1);
+            totalCoins++;
+            localStorage.setItem('savedCoins', totalCoins);
+            document.getElementById('coinCount').innerText = totalCoins;
+            if(totalCoins >= 100) winGame();
+        }
+    });
+
+    enemyCars.forEach((enemy, index) => {
+        enemy.y += isBraking ? enemy.speed + 1.5 : enemy.speed;
+        if(enemy.x < car.x + car.w && enemy.x + car.w > car.x && enemy.y < car.y + car.h && enemy.y + car.h > car.y) {
+            triggerAccident(car.x + car.w/2, car.y + car.h/2);
+        }
+    });
+}
+
+function draw() {
+    ctx.fillStyle = '#2e7d32';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#424242';
+    ctx.fillRect(70, 0, 280, canvas.height);
+
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([20, 20]);
+    ctx.beginPath();
+    ctx.moveTo(210, 0); ctx.lineTo(210, canvas.height);
+    ctx.stroke();
+
+    trees.forEach(t => drawTree(t.x, t.y));
+
+    ctx.fillStyle = '#ffd700';
+    coins.forEach(coin => {
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    enemyCars.forEach(enemy => drawCar(enemy.x, enemy.y, enemy.color));
+
+    drawCar(car.x, car.y, selectedColor);
+
+    drawExplosion();
+
+    update();
+    if(gameRunning) requestAnimationFrame(draw);
+}
+
+function startGame() {
+    setupControls();
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('gameOverScreen').style.display = 'none';
+    gameRunning = true;
+    car.x = 185;
+    coins = [];
+    enemyCars = [];
+    explosionParticles = [];
+    document.getElementById('coinCount').innerText = totalCoins;
+    draw();
+}
+
+function triggerAccident(x, y) {
+    gameRunning = false;
+    createExplosion(x, y);
+
+    let blastAnim = setInterval(() => {
+        ctx.fillStyle = '#2e7d32';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#424242';
+        ctx.fillRect(70, 0, 280, canvas.height);
+        drawExplosion();
+    }, 30);
+
+    setTimeout(() => {
+        clearInterval(blastAnim);
+        document.getElementById('gameOverScreen').style.display = 'flex';
+    }, 1000);
+}
+
+function winGame() {
+    gameRunning = false;
+    document.getElementById('prizeScreen').style.display = 'flex';
+    document.getElementById('giftBoxContainer').style.display = 'block';
+    document.getElementById('unlockedReward').style.display = 'none';
+}
+
+function openGift() {
+    document.getElementById('giftBoxContainer').style.display = 'none';
+    document.getElementById('unlockedReward').style.display = 'block';
+
+    if (unlockedCount < 12) {
+        let newColor = allColors[unlockedCount];
+        unlockedCount++;
+        totalCoins -= 100;
+        localStorage.setItem('unlockedColors', unlockedCount);
+        localStorage.setItem('savedCoins', totalCoins);
+        
+        selectedColor = newColor;
+        renderColors();
+
+        document.getElementById('rewardTitle').innerText = "NEW COLOR UNLOCKED! 🎨";
+        document.getElementById('rewardIcon').style.background = newColor;
+        document.getElementById('rewardIcon').innerHTML = "";
+    } else {
+        document.getElementById('rewardTitle').innerText = "MEGA CANDY TREAT! 🍬🍫🏆";
+        document.getElementById('rewardIcon').style.background = "transparent";
+        document.getElementById('rewardIcon').style.border = "none";
+        document.getElementById('rewardIcon').innerHTML = "<span style='font-size: 50px;'>🍬🍫🎁</span>";
+    }
+}
+
+function restartGame() {
+    document.getElementById('prizeScreen').style.display = 'none';
+    document.getElementById('gameOverScreen').style.display = 'none';
+    document.getElementById('startScreen').style.display = 'flex';
+}
+</script>
+</body>
+</html>
